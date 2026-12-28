@@ -82,6 +82,32 @@ string encrypted = CryptoController.Encrypt("TextToEncrypt", new AESProvider(new
 Debug.Log(encrypted);
 ```
 
+**Tamper protection (AES):**<br/>
+`AESProvider` encrypts with AES-256-CBC and adds an HMAC-SHA256. Data that was modified, damaged or encrypted with another key is not decrypted: the provider throws a `CryptographicException`, and `CryptoFile` logs the error and returns `null`.
+
+Always set your own `cryptoKey`: the default key is public, so it protects nothing. Tamper protection also doesn't stop a player who extracts the key from your game, or who restores an older valid file.
+
+**Migrating AES data from version 1.0.0:**<br/>
+> **Breaking change!** The old format had no tamper protection, so it is rejected by default and `CryptoFile` returns `null` for old files. Migrate them before you treat `null` as "no save".
+
+```csharp
+AESProvider legacyProvider = new AESProvider(new AESEncryptionOptions {
+    cryptoKey = "myCryptoKey",
+    allowLegacyFormat = true
+});
+AESProvider provider = new AESProvider(new AESEncryptionOptions {
+    cryptoKey = "myCryptoKey"
+});
+
+string data = CryptoFile.ReadText(path, legacyProvider);
+// Check that the data is really your save: the old format can't always detect a wrong key or a damaged file
+if (data != null && IsValidSave(data)) {
+    if (!File.Exists(path + ".bak")) File.Copy(path, path + ".bak");
+    CryptoFile.WriteText(path, data, provider);
+}
+```
+Use `allowLegacyFormat` only for the migration and never in your default provider. While it is on, there is effectively no tamper protection, because a file forged in the old format is accepted. Remove the migration code once your players have migrated.
+
 ## Hashing
 **Library contains popular hashing functions:**
 - **SHA1** / **SHA256** / **SHA512** (Recommended);
