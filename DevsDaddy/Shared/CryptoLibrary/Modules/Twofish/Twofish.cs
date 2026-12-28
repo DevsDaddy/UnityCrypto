@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 
 namespace DevsDaddy.Shared.CryptoLibrary.Modules.Twofish
@@ -307,6 +308,9 @@ namespace DevsDaddy.Shared.CryptoLibrary.Modules.Twofish
         private bool DecryptionBufferInUse;
         
         private static byte[] RemovePadding(byte[] outputBuffer, PaddingMode paddingMode) {
+            if (outputBuffer.Length == 0 && paddingMode != PaddingMode.None && paddingMode != PaddingMode.Zeros) {
+                throw new CryptographicException("Invalid padding.");
+            }
             if (paddingMode == PaddingMode.PKCS7) {
                 var padding = outputBuffer[^1];
                 if (padding is < 1 or > 16) { throw new CryptographicException("Invalid padding."); }
@@ -671,14 +675,16 @@ namespace DevsDaddy.Shared.CryptoLibrary.Modules.Twofish
                              ^ (((x & 0x01) > 0) ? MDS_GF_FDBK / 4 : 0));
         }
 
+        // Value and B0-B3 are the same four bytes, so the fields must overlap
+        [StructLayout(LayoutKind.Explicit)]
         private struct DWord
         {
-            public byte B0;
-            public byte B1;
-            public byte B2;
-            public byte B3;
+            [FieldOffset(0)] public byte B0;
+            [FieldOffset(1)] public byte B1;
+            [FieldOffset(2)] public byte B2;
+            [FieldOffset(3)] public byte B3;
             
-            private uint Value;
+            [FieldOffset(0)] private uint Value;
 
             private DWord(uint value) : this() {
                 Value = value;
